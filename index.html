@@ -10,6 +10,10 @@
     <header>
         <div class="header-left">
             <h1>💳 Control de Tarjetas</h1>
+            <div class="tabs-nav">
+                <button id="tab-cards" class="tab-btn active" onclick="switchTab('cards')">Mis Tarjetas</button>
+                <button id="tab-debtors" class="tab-btn" onclick="switchTab('debtors')">🤝 A Cobrar</button>
+            </div>
             <div class="month-nav">
                 <button id="btn-prev-month" title="Mes anterior">◀</button>
                 <span id="current-start-month">oct-26</span>
@@ -26,16 +30,27 @@
 
     <div id="status-bar" class="status-bar">Listo. Recordá configurar tu llave (🔑) para sincronizar.</div>
 
-    <main id="cards-container">
-        <!-- Aquí se generan las tarjetas dinámicamente -->
-    </main>
+    <!-- SOLAPA 1: TARJETAS -->
+    <div id="view-cards">
+        <main id="cards-container"></main>
+        <section class="grand-total-section">
+            <table class="finance-table grand-total-table">
+                <thead id="grand-total-head"></thead>
+                <tbody id="grand-total-body"></tbody>
+            </table>
+        </section>
+    </div>
 
-    <section class="grand-total-section">
-        <table class="finance-table grand-total-table">
-            <thead id="grand-total-head"></thead>
-            <tbody id="grand-total-body"></tbody>
-        </table>
-    </section>
+    <!-- SOLAPA 2: A COBRAR / COMPARTIDOS -->
+    <div id="view-debtors" class="hidden">
+        <main id="debtors-container"></main>
+        <section class="grand-total-section">
+            <table class="finance-table grand-total-table">
+                <thead id="debtors-grand-head"></thead>
+                <tbody id="debtors-grand-body"></tbody>
+            </table>
+        </section>
+    </div>
 
     <!-- MODAL NUEVO GASTO -->
     <div id="modal-expense" class="modal hidden">
@@ -75,11 +90,34 @@
                 <label>Mes de Inicio (Primera cuota / impacto):
                     <input type="month" id="exp-start-month" required>
                 </label>
+
+                <div class="shared-box">
+                    <div class="shared-header">
+                        <span>🤝 ¿Es compartido o de otra persona? (Opcional)</span>
+                        <button type="button" class="btn-small" onclick="addDebtorRow('new-debtors-list')">+ Persona</button>
+                    </div>
+                    <div id="new-debtors-list"></div>
+                </div>
+
                 <div class="modal-buttons">
                     <button type="button" class="btn-cancel" onclick="closeModals()">Cancelar</button>
                     <button type="submit" class="btn-primary">Agregar a la Grilla</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- MODAL EDITAR COMPARTIDO EN GASTO EXISTENTE -->
+    <div id="modal-shared" class="modal hidden">
+        <div class="modal-content">
+            <h2 id="shared-modal-title">Compartir / Asignar a Cobrar</h2>
+            <p class="help-text">Agregá las personas que te deben una parte de este gasto y qué porcentaje (%) les corresponde.</p>
+            <div id="edit-debtors-list"></div>
+            <button type="button" class="btn-small" style="margin-top:8px;" onclick="addDebtorRow('edit-debtors-list')">+ Agregar Persona</button>
+            <div class="modal-buttons">
+                <button type="button" class="btn-cancel" onclick="closeModals()">Cancelar</button>
+                <button type="button" class="btn-primary" onclick="saveSharedChanges()">Guardar Cambios</button>
+            </div>
         </div>
     </div>
 
