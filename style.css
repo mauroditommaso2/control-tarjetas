@@ -93,3 +93,21 @@ main, .grand-total-section { padding: 16px 24px; max-width: 100%; overflow-x: au
 .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .modal-buttons { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
 .help-text { font-size: 0.82rem; color: #4b5563; margin-top: -6px; margin-bottom: 14px; }
+
+/* Pestañas y Módulo A Cobrar */
+.hidden { display: none !important; }
+.tabs-nav { display: flex; gap: 4px; background: #e2e8f0; padding: 4px; border-radius: 8px; }
+.tab-btn { background: transparent; color: #475569; padding: 6px 14px; border-radius: 6px; font-size: 0.9rem; }
+.tab-btn.active { background: var(--primary); color: white; }
+
+.badge-shared { background: #0d9488; color: white; font-size: 0.7rem; padding: 1px 5px; border-radius: 4px; margin-left: 4px; }
+.shared-box { background: #f8fafc; border: 1px solid var(--border); padding: 10px; border-radius: 6px; margin-bottom: 12px; }
+.shared-header { display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; font-weight: 600; margin-bottom: 8px; }
+.btn-small { background: #e2e8f0; color: #1e293b; padding: 4px 8px; font-size: 0.8rem; }
+.debtor-input-row { display: grid; grid-template-columns: 1.5fr 1fr auto; gap: 6px; margin-bottom: 6px; align-items: center; }
+.debtor-input-row input { margin-top: 0; padding: 6px; font-size: 0.85rem; }
+
+.cell-paid { color: #15803d; font-weight: 600; background-color: #f0fdf4; }
+.row-pending td { background-color: #ffedd5; font-weight: 700; color: #9a3412; }
+.card-tag { font-size: 0.72rem; color: #64748b; display: block; }
+
