@@ -12,102 +12,82 @@
 }
 
 * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
-
 body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 60px; }
+.hidden { display: none !important; }
 
 header {
-    background: var(--surface);
-    padding: 12px 24px;
-    border-bottom: 1px solid var(--border);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    position: sticky;
-    top: 0;
-    z-index: 100;
-    flex-wrap: wrap;
-    gap: 10px;
+    background: var(--surface); padding: 12px 24px; border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center;
+    position: sticky; top: 0; z-index: 100; flex-wrap: wrap; gap: 10px;
 }
 
-.header-left { display: flex; align-items: center; gap: 20px; }
-h1 { margin: 0; font-size: 1.25rem; }
+.header-left { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+h1 { margin: 0; font-size: 1.2rem; }
+
+.tabs-nav { display: flex; gap: 4px; background: #e2e8f0; padding: 4px; border-radius: 8px; }
+.tab-btn { background: transparent; color: #475569; padding: 6px 14px; border-radius: 6px; font-size: 0.9rem; }
+.tab-btn.active { background: var(--primary); color: white; }
 
 .month-nav { display: flex; align-items: center; gap: 8px; background: var(--bg); padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border); }
 .month-nav button { border: none; background: none; cursor: pointer; font-weight: bold; padding: 2px 6px; }
 .month-nav span { font-weight: 600; min-width: 70px; text-align: center; }
 
 .header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-button { cursor: pointer; border: none; border-radius: 6px; padding: 8px 14px; font-weight: 600; font-size: 0.9rem; transition: opacity 0.2s; }
+button { cursor: pointer; border: none; border-radius: 6px; padding: 8px 14px; font-weight: 600; font-size: 0.88rem; }
 button:hover { opacity: 0.9; }
 .btn-primary { background: var(--primary); color: white; }
 .btn-secondary { background: #475569; color: white; }
 .btn-success { background: var(--success); color: white; }
+.btn-warning { background: #d97706; color: white; }
 .btn-icon { background: #e2e8f0; color: var(--text); font-size: 1.1rem; padding: 6px 10px; }
 .btn-cancel { background: #e5e7eb; color: var(--text); }
+.btn-small { background: #e2e8f0; color: #1e293b; padding: 4px 8px; font-size: 0.8rem; }
 
 .status-bar { background: #e0f2fe; color: #0369a1; padding: 6px 24px; font-size: 0.85rem; border-bottom: 1px solid #bae6fd; }
-
 main, .grand-total-section { padding: 16px 24px; max-width: 100%; overflow-x: auto; }
 
 .card-block { background: var(--surface); border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin-bottom: 28px; overflow-x: auto; border: 1px solid var(--border); }
-
 .finance-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; min-width: 1100px; }
 .finance-table th, .finance-table td { border: 1px solid var(--border); padding: 6px 8px; text-align: right; white-space: nowrap; }
 
 .finance-table th.col-concept, .finance-table td.col-concept {
-    text-align: left;
-    position: sticky;
-    left: 0;
-    background: var(--surface);
-    z-index: 10;
-    min-width: 220px;
-    max-width: 220px;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    text-align: left; position: sticky; left: 0; background: var(--surface); z-index: 10;
+    min-width: 240px; max-width: 240px; overflow: hidden; text-overflow: ellipsis;
 }
 
 .finance-table thead th { background: var(--header-card); color: white; font-weight: 600; text-align: center; }
-.finance-table thead th.col-concept { background: var(--header-card); text-align: left; display: flex; justify-content: space-between; align-items: center; }
+.finance-table thead th.col-concept { background: var(--header-card); text-align: left; }
 
 .badge-usd { background: #0284c7; color: white; font-size: 0.7rem; padding: 1px 5px; border-radius: 4px; margin-left: 4px; }
 .badge-rec { background: #7c3aed; color: white; font-size: 0.7rem; padding: 1px 5px; border-radius: 4px; margin-left: 4px; }
+.badge-shared { background: #0d9488; color: white; font-size: 0.7rem; padding: 1px 5px; border-radius: 4px; margin-left: 4px; }
+.badge-debt { background: #dc2626; color: white; font-size: 0.7rem; padding: 1px 5px; border-radius: 4px; margin-left: 4px; }
 
 .cell-editable { cursor: pointer; }
 .cell-editable:hover { background-color: #eff6ff; outline: 1px dashed var(--primary); }
+.cell-paid { color: #15803d; font-weight: 600; background-color: #f0fdf4; }
+.cell-neg { color: #dc2626; }
 
 .row-fee td { background-color: #f8fafc; font-style: italic; }
 .row-total-ars td { background-color: var(--total-ars); font-weight: 700; }
 .row-total-usd td { background-color: var(--total-usd); font-weight: 700; }
+.row-pending td { background-color: #ffedd5; font-weight: 700; color: #9a3412; }
 .grand-total-table td { background-color: var(--grand-total); font-weight: 800; font-size: 0.95rem; }
 
-.btn-del-item { color: #dc2626; background: none; padding: 0 4px; font-size: 0.8rem; opacity: 0.5; }
+.btn-del-item { color: #dc2626; background: none; padding: 0 3px; font-size: 0.85rem; opacity: 0.65; }
 .btn-del-item:hover { opacity: 1; }
+.card-tag { font-size: 0.72rem; color: #64748b; display: block; }
 
-/* Modals */
 .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 200; }
-.modal.hidden { display: none; }
-.modal-content { background: white; padding: 24px; border-radius: 10px; width: 95%; max-width: 460px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
+.modal-content { background: white; padding: 24px; border-radius: 10px; width: 95%; max-width: 460px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); max-height: 90vh; overflow-y: auto; }
 .modal-content h2 { margin-top: 0; font-size: 1.2rem; }
 .modal-content label { display: block; margin-bottom: 12px; font-size: 0.9rem; font-weight: 600; }
 .modal-content input, .modal-content select { width: 100%; padding: 8px; margin-top: 4px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.95rem; }
 .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .modal-buttons { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
 .help-text { font-size: 0.82rem; color: #4b5563; margin-top: -6px; margin-bottom: 14px; }
-
-/* Pestañas y Módulo A Cobrar */
-.hidden { display: none !important; }
-.tabs-nav { display: flex; gap: 4px; background: #e2e8f0; padding: 4px; border-radius: 8px; }
-.tab-btn { background: transparent; color: #475569; padding: 6px 14px; border-radius: 6px; font-size: 0.9rem; }
-.tab-btn.active { background: var(--primary); color: white; }
-
-.badge-shared { background: #0d9488; color: white; font-size: 0.7rem; padding: 1px 5px; border-radius: 4px; margin-left: 4px; }
 .shared-box { background: #f8fafc; border: 1px solid var(--border); padding: 10px; border-radius: 6px; margin-bottom: 12px; }
 .shared-header { display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; font-weight: 600; margin-bottom: 8px; }
-.btn-small { background: #e2e8f0; color: #1e293b; padding: 4px 8px; font-size: 0.8rem; }
 .debtor-input-row { display: grid; grid-template-columns: 1.5fr 1fr auto; gap: 6px; margin-bottom: 6px; align-items: center; }
 .debtor-input-row input { margin-top: 0; padding: 6px; font-size: 0.85rem; }
-
-.cell-paid { color: #15803d; font-weight: 600; background-color: #f0fdf4; }
-.row-pending td { background-color: #ffedd5; font-weight: 700; color: #9a3412; }
-.card-tag { font-size: 0.72rem; color: #64748b; display: block; }
 
