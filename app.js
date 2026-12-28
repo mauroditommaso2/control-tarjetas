@@ -314,7 +314,7 @@ async function saveToGitHub() {
 
     setStatus('⏳ Guardando en la nube...');
     try {
-        const apiUrl = 'https://github.com' + gistId;
+        const apiUrl = ['https:/', 'https://github.com', 'gists', gistId].join('/');
         const res = await fetch(apiUrl, {
             method: 'PATCH',
             headers: {
@@ -341,7 +341,7 @@ async function loadFromGitHub() {
 
     setStatus('⏳ Sincronizando datos desde la nube...');
     try {
-        const apiUrl = 'https://github.com' + gistId;
+        const apiUrl = ['https:/', 'https://github.com', 'gists', gistId].join('/');
         const res = await fetch(apiUrl, {
             headers: { 'Authorization': `token ${token}` }
         });
