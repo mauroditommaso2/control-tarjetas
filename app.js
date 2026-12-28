@@ -159,6 +159,7 @@ function renderItemRow(item, months, cardTotalsARS, cardTotalsUSD, isFee = false
     let row = `<tr class="${isFee ? 'row-fee' : ''}">`;
     row += `<td class="col-concept" title="Clic en el nombre para editar">
         <button class="btn-del-item" onclick="deleteItem('${item.id}')" title="Eliminar fila">✕</button>
+        <button class="btn-del-item" style="color:#2563eb;" onclick="moveItemCard('${item.id}')" title="Mover a otra tarjeta">⇄</button>
         <span style="cursor:pointer;" onclick="editItemName('${item.id}')">${item.name}</span> ${badge}
     </td>`;
 
@@ -175,6 +176,29 @@ function renderItemRow(item, months, cardTotalsARS, cardTotalsUSD, isFee = false
     row += `</tr>`;
     return row;
 }
+
+window.moveItemCard = function(itemId) {
+    const item = appData.items.find(i => i.id === itemId);
+    if (!item) return;
+
+    const optionsText = appData.cards.map((c, idx) => `${idx + 1}. ${c.name}`).join('\n');
+    const choice = prompt(`Mover "${item.name}" a otra tarjeta.\nEscribí el número de destino:\n\n${optionsText}`);
+    if (choice === null) return;
+
+    const index = parseInt(choice.trim(), 10) - 1;
+    if (isNaN(index) || index < 0 || index >= appData.cards.length) {
+        return alert('Número de tarjeta inválido.');
+    }
+
+    const targetCard = appData.cards[index];
+    if (targetCard.id === item.cardId) return;
+
+    item.cardId = targetCard.id;
+    saveToLocalStorage();
+    renderAll();
+    setStatus(`"${item.name}" movido a ${targetCard.name}. Tocá "Guardar" para respaldar.`);
+};
+
 
 window.editItemName = function(itemId) {
     const item = appData.items.find(i => i.id === itemId);
