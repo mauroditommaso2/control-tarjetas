@@ -192,11 +192,25 @@ window.editCell = function(itemId, ym, currentVal) {
     const item = appData.items.find(i => i.id === itemId);
     if (!item) return;
 
-    const input = prompt(`Editar monto para "${item.name}" en ${formatMonthLabel(ym)}:\n(Poné 0 si este mes no viene)`, currentVal);
+    const input = prompt(
+        `Editar "${item.name}" en ${formatMonthLabel(ym)} (Actual: ${formatMoney(currentVal, item.currency)}):\n` +
+        `• Escribí +MONTO para SUMAR (ej: +25000)\n` +
+        `• O escribí el nuevo total directo (ej: 0 para borrar)`,
+        currentVal
+    );
     if (input === null) return;
 
-    const num = parseFloat(input.replace(',', '.'));
-    if (isNaN(num)) return alert('Por favor ingresá un número válido.');
+    const clean = input.trim().replace(',', '.');
+    let num;
+
+    if (clean.startsWith('+')) {
+        const addVal = parseFloat(clean.slice(1));
+        if (isNaN(addVal)) return alert('Ingresá un número válido después del +');
+        num = parseFloat((currentVal + addVal).toFixed(2));
+    } else {
+        num = parseFloat(clean);
+        if (isNaN(num)) return alert('Por favor ingresá un número válido.');
+    }
 
     if (!item.overrides) item.overrides = {};
     item.overrides[ym] = num;
@@ -231,26 +245,49 @@ function setupEventListeners() {
         document.getElementById('label-amount').childNodes[0].textContent = isInst ? 'Monto Total Compra:' : 'Monto Mensual:';
     };
 
-    document.getElementById('form-expense').onsubmit = (e) => {
+      document.getElementById('form-expense').onsubmit = (e) => {
         e.preventDefault();
+        const cardId = document.getElementById('exp-card').value;
+        const name = document.getElementById('exp-name').value.trim();
+        const currency = document.getElementById('exp-currency').value;
         const type = document.getElementById('exp-type').value;
-        const newItem = {
-            id: 'item_' + Date.now(),
-            cardId: document.getElementById('exp-card').value,
-            name: document.getElementById('exp-name').value.trim(),
-            currency: document.getElementById('exp-currency').value,
-            type: type,
-            amount: parseFloat(document.getElementById('exp-amount').value),
-            installments: type === 'installments' ? parseInt(document.getElementById('exp-installments').value, 10) : 1,
-            startMonth: document.getElementById('exp-start-month').value,
-            overrides: {}
-        };
-        appData.items.push(newItem);
+        const amount = parseFloat(document.getElementById('exp-amount').value);
+        const startMonth = document.getElementById('exp-start-month').value;
+
+        // Buscar si ya existe un renglón igual en esa tarjeta y moneda (para consumos únicos o recurrentes)
+        const existing = appData.items.find(i => 
+            i.cardId === cardId && 
+            i.currency === currency && 
+            i.name.toLowerCase() === name.toLowerCase() &&
+            (i.type === 'single' || i.type === 'recurring') &&
+            (type === 'single' || type === 'recurring')
+        );
+
+        if (existing) {
+            const currentVal = getItemValueForMonth(existing, startMonth);
+            if (!existing.overrides) existing.overrides = {};
+            existing.overrides[startMonth] = parseFloat((currentVal + amount).toFixed(2));
+            setStatus(`Monto sumado a "${existing.name}" en ${formatMonthLabel(startMonth)}. Tocá "Guardar" para respaldar.`);
+        } else {
+            const newItem = {
+                id: 'item_' + Date.now(),
+                cardId,
+                name,
+                currency,
+                type,
+                amount,
+                installments: type === 'installments' ? parseInt(document.getElementById('exp-installments').value, 10) : 1,
+                startMonth,
+                overrides: {}
+            };
+            appData.items.push(newItem);
+            setStatus('Gasto agregado. Tocá "Guardar" para respaldar en la nube.');
+        }
+
         saveToLocalStorage();
         renderAll();
         closeModals();
         e.target.reset();
-        setStatus('Gasto agregado. Tocá "Guardar" para respaldar en la nube.');
     };
 
     document.getElementById('btn-new-card').onclick = () => document.getElementById('modal-card').classList.remove('hidden');
