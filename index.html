@@ -12,7 +12,7 @@
             <h1>💳 Control de Tarjetas</h1>
             <div class="tabs-nav">
                 <button id="tab-cards" class="tab-btn active" onclick="switchTab('cards')">Mis Tarjetas</button>
-                <button id="tab-debtors" class="tab-btn" onclick="switchTab('debtors')">🤝 A Cobrar</button>
+                <button id="tab-debtors" class="tab-btn" onclick="switchTab('debtors')">🤝 Cuentas / Neteo</button>
             </div>
             <div class="month-nav">
                 <button id="btn-prev-month" title="Mes anterior">◀</button>
@@ -21,7 +21,8 @@
             </div>
         </div>
         <div class="header-actions">
-            <button id="btn-new-expense" class="btn-primary">+ Nuevo Gasto</button>
+            <button id="btn-new-expense" class="btn-primary">+ Gasto Tarjeta</button>
+            <button id="btn-new-payable" class="btn-warning">+ Yo Debo (Sin Tarjeta)</button>
             <button id="btn-new-card" class="btn-secondary">+ Tarjeta</button>
             <button id="btn-save-cloud" class="btn-success">☁️ Guardar</button>
             <button id="btn-config" class="btn-icon" title="Configurar Llave">🔑</button>
@@ -41,7 +42,7 @@
         </section>
     </div>
 
-    <!-- SOLAPA 2: A COBRAR / COMPARTIDOS -->
+    <!-- SOLAPA 2: CUENTAS CON PERSONAS (A COBRAR Y A PAGAR NETEADO) -->
     <div id="view-debtors" class="hidden">
         <main id="debtors-container"></main>
         <section class="grand-total-section">
@@ -52,10 +53,10 @@
         </section>
     </div>
 
-    <!-- MODAL NUEVO GASTO -->
+    <!-- MODAL NUEVO GASTO TARJETA -->
     <div id="modal-expense" class="modal hidden">
         <div class="modal-content">
-            <h2>Cargar Nuevo Gasto</h2>
+            <h2>Cargar Nuevo Gasto en Tarjeta</h2>
             <form id="form-expense">
                 <label>Tarjeta:
                     <select id="exp-card" required></select>
@@ -93,7 +94,7 @@
 
                 <div class="shared-box">
                     <div class="shared-header">
-                        <span>🤝 ¿Es compartido o de otra persona? (Opcional)</span>
+                        <span>🤝 ¿Me deben una parte o todo? (Opcional)</span>
                         <button type="button" class="btn-small" onclick="addDebtorRow('new-debtors-list')">+ Persona</button>
                     </div>
                     <div id="new-debtors-list"></div>
@@ -107,11 +108,57 @@
         </div>
     </div>
 
+    <!-- MODAL DEUDA MIA A TERCERO (SE RESTA / NETEA EN SU CUADRO) -->
+    <div id="modal-payable" class="modal hidden">
+        <div class="modal-content">
+            <h2>💸 Cargar Deuda Mía (Fuera de Tarjeta)</h2>
+            <p class="help-text">Se sumará en el cuadro de esa persona restando a lo que te debe (neteo automático).</p>
+            <form id="form-payable">
+                <label>¿A quién le debés? (Mismo nombre si ya existe):
+                    <input type="text" id="pay-person" placeholder="Ej: Eli, Facu, Mamá..." required>
+                </label>
+                <label>Concepto / Motivo:
+                    <input type="text" id="pay-name" placeholder="Ej: Préstamo, Compra en su tarjeta..." required>
+                </label>
+                <div class="row-2">
+                    <label>Moneda:
+                        <select id="pay-currency">
+                            <option value="ARS">Pesos ($)</option>
+                            <option value="USD">Dólares (USD)</option>
+                        </select>
+                    </label>
+                    <label>Modalidad:
+                        <select id="pay-type">
+                            <option value="installments">En Cuotas (Total deuda)</option>
+                            <option value="recurring">Fijo / Mensual (Todos los meses)</option>
+                            <option value="single">Pago Único (Un solo mes)</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="row-2">
+                    <label id="pay-label-amount">Monto Total Deuda:
+                        <input type="number" step="0.01" id="pay-amount" placeholder="0.00" required>
+                    </label>
+                    <label id="pay-label-installments">Cantidad de Cuotas:
+                        <input type="number" id="pay-installments" min="1" max="60" value="1">
+                    </label>
+                </div>
+                <label>Mes de Inicio (Primera cuota):
+                    <input type="month" id="pay-start-month" required>
+                </label>
+                <div class="modal-buttons">
+                    <button type="button" class="btn-cancel" onclick="closeModals()">Cancelar</button>
+                    <button type="submit" class="btn-warning">Agregar al Neteo</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- MODAL EDITAR COMPARTIDO EN GASTO EXISTENTE -->
     <div id="modal-shared" class="modal hidden">
         <div class="modal-content">
             <h2 id="shared-modal-title">Compartir / Asignar a Cobrar</h2>
-            <p class="help-text">Agregá las personas que te deben una parte de este gasto y qué porcentaje (%) les corresponde.</p>
+            <p class="help-text">Agregá las personas que te deben una parte de este gasto y su porcentaje (%).</p>
             <div id="edit-debtors-list"></div>
             <button type="button" class="btn-small" style="margin-top:8px;" onclick="addDebtorRow('edit-debtors-list')">+ Agregar Persona</button>
             <div class="modal-buttons">
@@ -141,7 +188,6 @@
     <div id="modal-config" class="modal hidden">
         <div class="modal-content">
             <h2>🔑 Llave de Sincronización (GitHub Gist)</h2>
-            <p class="help-text">Estos datos se guardan solo en tu navegador para conectar con tu nube privada.</p>
             <form id="form-config">
                 <label>Token Personal (ghp_...):
                     <input type="password" id="cfg-token" placeholder="Pegá tu token acá" required>
