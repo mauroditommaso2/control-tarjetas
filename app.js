@@ -101,7 +101,8 @@ function renderAll() {
     months.forEach(m => { grandTotalsARS[m] = 0; grandTotalsUSD[m] = 0; });
 
     appData.cards.forEach(card => {
-        const cardItems = appData.items.filter(i => i.cardId === card.id && i.type !== 'fee');
+        const arsItems = appData.items.filter(i => i.cardId === card.id && i.type !== 'fee' && i.currency === 'ARS');
+        const usdItems = appData.items.filter(i => i.cardId === card.id && i.type !== 'fee' && i.currency === 'USD');
         const feeItems = appData.items.filter(i => i.cardId === card.id && i.type === 'fee');
 
         const cardTotalsARS = {};
@@ -116,7 +117,11 @@ function renderAll() {
         months.forEach(m => { html += `<th>${formatMonthLabel(m)}</th>`; });
         html += `</tr></thead><tbody>`;
 
-        cardItems.forEach(item => {
+        arsItems.forEach(item => {
+            html += renderItemRow(item, months, cardTotalsARS, cardTotalsUSD);
+        });
+
+        usdItems.forEach(item => {
             html += renderItemRow(item, months, cardTotalsARS, cardTotalsUSD);
         });
 
@@ -152,9 +157,9 @@ function renderItemRow(item, months, cardTotalsARS, cardTotalsUSD, isFee = false
     if (item.type === 'installments') badge += `<span class="badge-rec">${item.installments}c</span>`;
 
     let row = `<tr class="${isFee ? 'row-fee' : ''}">`;
-    row += `<td class="col-concept" title="${item.name}">
+    row += `<td class="col-concept" title="Clic en el nombre para editar">
         <button class="btn-del-item" onclick="deleteItem('${item.id}')" title="Eliminar fila">✕</button>
-        ${item.name} ${badge}
+        <span style="cursor:pointer;" onclick="editItemName('${item.id}')">${item.name}</span> ${badge}
     </td>`;
 
     months.forEach(m => {
@@ -170,6 +175,19 @@ function renderItemRow(item, months, cardTotalsARS, cardTotalsUSD, isFee = false
     row += `</tr>`;
     return row;
 }
+
+window.editItemName = function(itemId) {
+    const item = appData.items.find(i => i.id === itemId);
+    if (!item) return;
+
+    const newName = prompt('Editar nombre del gasto:', item.name);
+    if (newName === null || newName.trim() === '') return;
+
+    item.name = newName.trim();
+    saveToLocalStorage();
+    renderAll();
+    setStatus('Nombre actualizado localmente. Tocá "Guardar" para respaldar.');
+};
 
 function renderGrandTotal(months, grandTotalsARS, grandTotalsUSD) {
     const thead = document.getElementById('grand-total-head');
