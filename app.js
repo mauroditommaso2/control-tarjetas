@@ -5,7 +5,8 @@ let appData = {
         { id: 'c3', name: 'MERCADO PAGO' },
         { id: 'c4', name: 'VISA PROVINCIA' }
     ],
-    items: []
+    items: [],
+    payables: []
 };
 
 let viewStartMonth = getCurrentYearMonth();
@@ -50,10 +51,12 @@ function formatMonthLabel(ym) {
     return `${meses[parseInt(m, 10) - 1]}-${y.slice(2)}`;
 }
 
-function formatMoney(val, currency = 'ARS') {
+function formatMoney(val, currency = 'ARS', showPlus = false) {
     if (!val || val === 0) return '';
-    const formatted = val.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    return currency === 'USD' ? `USD ${formatted}` : formatted;
+    const absVal = Math.abs(val);
+    const formatted = absVal.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const sign = val < 0 ? '-' : (showPlus ? '+' : '');
+    return currency === 'USD' ? `${sign}USD ${formatted}` : `${sign}${formatted}`;
 }
 
 function getVisibleMonths() {
@@ -65,12 +68,8 @@ function getVisibleMonths() {
 }
 
 function getItemValueForMonth(item, ym) {
-    if (item.overrides && item.overrides[ym] !== undefined) {
-        return item.overrides[ym];
-    }
-    if (item.type === 'single') {
-        return item.startMonth === ym ? item.amount : 0;
-    }
+    if (item.overrides && item.overrides[ym] !== undefined) return item.overrides[ym];
+    if (item.type === 'single') return item.startMonth === ym ? item.amount : 0;
     if (item.type === 'installments') {
         const endMonth = addMonths(item.startMonth, item.installments - 1);
         if (ym >= item.startMonth && ym <= endMonth) {
@@ -82,10 +81,9 @@ function getItemValueForMonth(item, ym) {
         if (ym >= item.startMonth) {
             let currentVal = item.amount;
             if (item.overrides) {
-                const sortedKeys = Object.keys(item.overrides).sort();
-                for (const k of sortedKeys) {
+                Object.keys(item.overrides).sort().forEach(k => {
                     if (k <= ym) currentVal = item.overrides[k];
-                }
+                });
             }
             return currentVal;
         }
@@ -95,9 +93,7 @@ function getItemValueForMonth(item, ym) {
 }
 
 function getDebtorValueForMonth(item, debtor, ym) {
-    if (debtor.overrides && debtor.overrides[ym] !== undefined) {
-        return debtor.overrides[ym];
-    }
+    if (debtor.overrides && debtor.overrides[ym] !== undefined) return debtor.overrides[ym];
     const baseVal = getItemValueForMonth(item, ym);
     if (!baseVal || baseVal === 0) return 0;
     return parseFloat(((baseVal * debtor.pct) / 100).toFixed(2));
@@ -106,19 +102,15 @@ function getDebtorValueForMonth(item, debtor, ym) {
 function renderAll() {
     const months = getVisibleMonths();
     document.getElementById('current-start-month').textContent = formatMonthLabel(viewStartMonth);
-    if (currentTab === 'cards') {
-        renderCardsTab(months);
-    } else {
-        renderDebtorsTab(months);
-    }
+    if (currentTab === 'cards') renderCardsTab(months);
+    else renderDebtorsTab(months);
 }
 
 function renderCardsTab(months) {
     const container = document.getElementById('cards-container');
     container.innerHTML = '';
 
-    const grandTotalsARS = {};
-    const grandTotalsUSD = {};
+    const grandTotalsARS = {}, grandTotalsUSD = {};
     months.forEach(m => { grandTotalsARS[m] = 0; grandTotalsUSD[m] = 0; });
 
     appData.cards.forEach(card => {
@@ -126,8 +118,7 @@ function renderCardsTab(months) {
         const usdItems = appData.items.filter(i => i.cardId === card.id && i.type !== 'fee' && i.currency === 'USD');
         const feeItems = appData.items.filter(i => i.cardId === card.id && i.type === 'fee');
 
-        const cardTotalsARS = {};
-        const cardTotalsUSD = {};
+        const cardTotalsARS = {}, cardTotalsUSD = {};
         months.forEach(m => { cardTotalsARS[m] = 0; cardTotalsUSD[m] = 0; });
 
         const block = document.createElement('div');
@@ -147,9 +138,7 @@ function renderCardsTab(months) {
             grandTotalsARS[m] += cardTotalsARS[m];
             html += `<td>${formatMoney(cardTotalsARS[m], 'ARS') || '0,00'}</td>`;
         });
-        html += `</tr>`;
-
-        html += `<tr class="row-total-usd"><td class="col-concept">TOTAL ${card.name} (USD)</td>`;
+        html += `</tr><tr class="row-total-usd"><td class="col-concept">TOTAL ${card.name} (USD)</td>`;
         months.forEach(m => {
             grandTotalsUSD[m] += cardTotalsUSD[m];
             html += `<td>${formatMoney(cardTotalsUSD[m], 'USD') || 'USD 0,00'}</td>`;
@@ -159,7 +148,17 @@ function renderCardsTab(months) {
         container.appendChild(block);
     });
 
-    renderGrandTotal(months, grandTotalsARS, grandTotalsUSD);
+    const thead = document.getElementById('grand-total-head');
+    const tbody = document.getElementById('grand-total-body');
+    let headHtml = `<tr><th class="col-concept">RESUMEN GENERAL TARJETAS</th>`;
+    months.forEach(m => { headHtml += `<th>${formatMonthLabel(m)}</th>`; });
+    thead.innerHTML = headHtml + `</tr>`;
+
+    let bodyHtml = `<tr><td class="col-concept">TOTAL GENERAL ($)</td>`;
+    months.forEach(m => { bodyHtml += `<td>${formatMoney(grandTotalsARS[m], 'ARS') || '0,00'}</td>`; });
+    bodyHtml += `</tr><tr><td class="col-concept">TOTAL GENERAL (USD)</td>`;
+    months.forEach(m => { bodyHtml += `<td>${formatMoney(grandTotalsUSD[m], 'USD') || 'USD 0,00'}</td>`; });
+    tbody.innerHTML = bodyHtml + `</tr>`;
 }
 function renderItemRow(item, months, cardTotalsARS, cardTotalsUSD, isFee = false) {
     let badge = '';
@@ -189,127 +188,130 @@ function renderItemRow(item, months, cardTotalsARS, cardTotalsUSD, isFee = false
         </td>`;
     });
 
-    row += `</tr>`;
-    return row;
-}
-
-function renderGrandTotal(months, grandTotalsARS, grandTotalsUSD) {
-    const thead = document.getElementById('grand-total-head');
-    const tbody = document.getElementById('grand-total-body');
-
-    let headHtml = `<tr><th class="col-concept">RESUMEN GENERAL TARJETAS</th>`;
-    months.forEach(m => { headHtml += `<th>${formatMonthLabel(m)}</th>`; });
-    headHtml += `</tr>`;
-    thead.innerHTML = headHtml;
-
-    let bodyHtml = `<tr><td class="col-concept">TOTAL GENERAL ($)</td>`;
-    months.forEach(m => { bodyHtml += `<td>${formatMoney(grandTotalsARS[m], 'ARS') || '0,00'}</td>`; });
-    bodyHtml += `</tr><tr><td class="col-concept">TOTAL GENERAL (USD)</td>`;
-    months.forEach(m => { bodyHtml += `<td>${formatMoney(grandTotalsUSD[m], 'USD') || 'USD 0,00'}</td>`; });
-    bodyHtml += `</tr>`;
-    tbody.innerHTML = bodyHtml;
+    return row + `</tr>`;
 }
 
 function renderDebtorsTab(months) {
     const container = document.getElementById('debtors-container');
     container.innerHTML = '';
 
-    const debtorNames = new Set();
+    const peopleMap = new Map();
     appData.items.forEach(item => {
         if (item.debtors) {
-            item.debtors.forEach(d => debtorNames.add(d.name.trim()));
+            item.debtors.forEach(d => {
+                const key = d.name.trim().toLowerCase();
+                if (!peopleMap.has(key)) peopleMap.set(key, d.name.trim());
+            });
         }
     });
+    (appData.payables || []).forEach(pay => {
+        const key = pay.person.trim().toLowerCase();
+        if (!peopleMap.has(key)) peopleMap.set(key, pay.person.trim());
+    });
 
-    if (debtorNames.size === 0) {
+    if (peopleMap.size === 0) {
         container.innerHTML = `<div class="card-block" style="padding:24px; text-align:center; color:#64748b;">
-            Todavía no hay gastos compartidos o de terceros.<br>
-            Tocá el ícono <b>🤝</b> en cualquier gasto de la solapa <b>Mis Tarjetas</b> (o al cargar uno nuevo) para asignarlo.
+            Todavía no hay gastos compartidos ni deudas con personas.<br>
+            Tocá <b>🤝</b> en un gasto de tarjeta (a cobrar) o <b>+ Yo Debo (Sin Tarjeta)</b> arriba para netear.
         </div>`;
         document.getElementById('debtors-grand-head').innerHTML = '';
         document.getElementById('debtors-grand-body').innerHTML = '';
         return;
     }
 
-    const allPendingARS = {};
-    const allPendingUSD = {};
-    months.forEach(m => { allPendingARS[m] = 0; allPendingUSD[m] = 0; });
+    const globalNetARS = {}, globalNetUSD = {};
+    months.forEach(m => { globalNetARS[m] = 0; globalNetUSD[m] = 0; });
 
-    Array.from(debtorNames).sort().forEach(person => {
-        const personEntries = [];
+    Array.from(peopleMap.entries()).sort((a, b) => a[1].localeCompare(b[1])).forEach(([key, displayName]) => {
+        const receivables = [];
         appData.items.forEach(item => {
             if (!item.debtors) return;
             item.debtors.forEach((d, dIdx) => {
-                if (d.name.trim().toLowerCase() === person.toLowerCase()) {
-                    personEntries.push({ item, debtor: d, dIdx });
-                }
+                if (d.name.trim().toLowerCase() === key) receivables.push({ item, debtor: d, dIdx });
             });
         });
 
-        const totARS = {}, totUSD = {}, pendARS = {}, pendUSD = {};
-        months.forEach(m => { totARS[m] = 0; totUSD[m] = 0; pendARS[m] = 0; pendUSD[m] = 0; });
+        const payables = (appData.payables || []).filter(p => p.person.trim().toLowerCase() === key);
+
+        const netARS = {}, netUSD = {}, pendARS = {}, pendUSD = {};
+        months.forEach(m => { netARS[m] = 0; netUSD[m] = 0; pendARS[m] = 0; pendUSD[m] = 0; });
 
         const block = document.createElement('div');
         block.className = 'card-block';
 
         let html = `<table class="finance-table"><thead><tr>`;
-        html += `<th class="col-concept"><span>👤 ${person.toUpperCase()}</span></th>`;
+        html += `<th class="col-concept"><span>👤 ${displayName.toUpperCase()} (Neto)</span></th>`;
         months.forEach(m => { html += `<th>${formatMonthLabel(m)}</th>`; });
         html += `</tr></thead><tbody>`;
 
-        const sortedEntries = [
-            ...personEntries.filter(e => e.item.currency === 'ARS'),
-            ...personEntries.filter(e => e.item.currency === 'USD')
-        ];
-
-        sortedEntries.forEach(({ item, debtor, dIdx }) => {
+        // 1. Lo que me deben (+)
+        [...receivables.filter(e => e.item.currency === 'ARS'), ...receivables.filter(e => e.item.currency === 'USD')].forEach(({ item, debtor, dIdx }) => {
             const cardObj = appData.cards.find(c => c.id === item.cardId);
             const cardName = cardObj ? cardObj.name : '';
-            html += `<tr><td class="col-concept" title="${item.name} (${cardName})">
-                ${item.name} <span class="badge-shared">${debtor.pct}%</span>
+            html += `<tr><td class="col-concept" title="Me debe: ${item.name}">
+                ${item.name} <span class="badge-shared">+${debtor.pct}%</span>
                 <span class="card-tag">${cardName}</span>
             </td>`;
 
             months.forEach(m => {
                 const val = getDebtorValueForMonth(item, debtor, m);
                 const isPaid = debtor.paid && debtor.paid[m];
-
                 if (item.currency === 'ARS') {
-                    totARS[m] += val;
+                    netARS[m] += val;
                     if (!isPaid) pendARS[m] += val;
                 } else {
-                    totUSD[m] += val;
+                    netUSD[m] += val;
                     if (!isPaid) pendUSD[m] += val;
                 }
-
                 const cellText = val > 0 ? `${isPaid ? '✅ ' : ''}${formatMoney(val, item.currency)}` : '';
                 html += `<td class="cell-editable ${isPaid && val > 0 ? 'cell-paid' : ''}" 
-                    onclick="toggleDebtorCell('${item.id}', ${dIdx}, '${m}', ${val})">
-                    ${cellText}
-                </td>`;
+                    onclick="toggleDebtorCell('${item.id}', ${dIdx}, '${m}', ${val})">${cellText}</td>`;
             });
             html += `</tr>`;
         });
 
-        html += `<tr class="row-total-ars"><td class="col-concept">TOTAL ${person.toUpperCase()} ($)</td>`;
-        months.forEach(m => { html += `<td>${formatMoney(totARS[m], 'ARS') || '0,00'}</td>`; });
-        html += `</tr>`;
+        // 2. Lo que yo le debo (-)
+        [...payables.filter(p => p.currency === 'ARS'), ...payables.filter(p => p.currency === 'USD')].forEach(pay => {
+            html += `<tr><td class="col-concept" title="Yo le debo: ${pay.name}">
+                <button class="btn-del-item" onclick="deletePayable('${pay.id}')" title="Eliminar deuda">✕</button>
+                <span style="cursor:pointer;" onclick="editPayableName('${pay.id}')">${pay.name}</span>
+                <span class="badge-debt">Yo debo</span>
+            </td>`;
 
-        html += `<tr class="row-pending"><td class="col-concept">PENDIENTE DE COBRO ($)</td>`;
+            months.forEach(m => {
+                const val = getItemValueForMonth(pay, m);
+                const isPaid = pay.paid && pay.paid[m];
+                if (pay.currency === 'ARS') {
+                    netARS[m] -= val;
+                    if (!isPaid) pendARS[m] -= val;
+                } else {
+                    netUSD[m] -= val;
+                    if (!isPaid) pendUSD[m] -= val;
+                }
+                const cellText = val > 0 ? `${isPaid ? '✅ ' : ''}${formatMoney(-val, pay.currency)}` : '';
+                html += `<td class="cell-editable cell-neg ${isPaid && val > 0 ? 'cell-paid' : ''}" 
+                    onclick="togglePayableCell('${pay.id}', '${m}', ${val})">${cellText}</td>`;
+            });
+            html += `</tr>`;
+        });
+
+        html += `<tr class="row-total-ars"><td class="col-concept">NETO MES ${displayName.toUpperCase()} ($)</td>`;
+        months.forEach(m => { html += `<td>${formatMoney(netARS[m], 'ARS', true) || '0,00'}</td>`; });
+        html += `</tr><tr class="row-pending"><td class="col-concept">SALDO PENDIENTE ($)</td>`;
         months.forEach(m => {
-            allPendingARS[m] += pendARS[m];
-            html += `<td>${formatMoney(pendARS[m], 'ARS') || '0,00'}</td>`;
+            globalNetARS[m] += pendARS[m];
+            html += `<td>${formatMoney(pendARS[m], 'ARS', true) || '0,00'}</td>`;
         });
         html += `</tr>`;
 
-        const hasUSD = sortedEntries.some(e => e.item.currency === 'USD');
+        const hasUSD = receivables.some(e => e.item.currency === 'USD') || payables.some(p => p.currency === 'USD');
         if (hasUSD) {
-            html += `<tr class="row-total-usd"><td class="col-concept">TOTAL ${person.toUpperCase()} (USD)</td>`;
-            months.forEach(m => { html += `<td>${formatMoney(totUSD[m], 'USD') || 'USD 0,00'}</td>`; });
-            html += `</tr><tr class="row-pending"><td class="col-concept">PENDIENTE DE COBRO (USD)</td>`;
+            html += `<tr class="row-total-usd"><td class="col-concept">NETO MES ${displayName.toUpperCase()} (USD)</td>`;
+            months.forEach(m => { html += `<td>${formatMoney(netUSD[m], 'USD', true) || 'USD 0,00'}</td>`; });
+            html += `</tr><tr class="row-pending"><td class="col-concept">SALDO PENDIENTE (USD)</td>`;
             months.forEach(m => {
-                allPendingUSD[m] += pendUSD[m];
-                html += `<td>${formatMoney(pendUSD[m], 'USD') || 'USD 0,00'}</td>`;
+                globalNetUSD[m] += pendUSD[m];
+                html += `<td>${formatMoney(pendUSD[m], 'USD', true) || 'USD 0,00'}</td>`;
             });
             html += `</tr>`;
         }
@@ -318,48 +320,78 @@ function renderDebtorsTab(months) {
         block.innerHTML = html;
         container.appendChild(block);
     });
+
     const thead = document.getElementById('debtors-grand-head');
     const tbody = document.getElementById('debtors-grand-body');
-    let headHtml = `<tr><th class="col-concept">TOTAL PENDIENTE A COBRAR</th>`;
+    let headHtml = `<tr><th class="col-concept">SALDO NETO GLOBAL PENDIENTE (+ a cobrar / - a pagar)</th>`;
     months.forEach(m => { headHtml += `<th>${formatMonthLabel(m)}</th>`; });
-    headHtml += `</tr>`;
-    thead.innerHTML = headHtml;
+    thead.innerHTML = headHtml + `</tr>`;
 
-    let bodyHtml = `<tr><td class="col-concept">TOTAL A COBRAR ($)</td>`;
-    months.forEach(m => { bodyHtml += `<td>${formatMoney(allPendingARS[m], 'ARS') || '0,00'}</td>`; });
-    bodyHtml += `</tr><tr><td class="col-concept">TOTAL A COBRAR (USD)</td>`;
-    months.forEach(m => { bodyHtml += `<td>${formatMoney(allPendingUSD[m], 'USD') || 'USD 0,00'}</td>`; });
-    bodyHtml += `</tr>`;
-    tbody.innerHTML = bodyHtml;
+    let bodyHtml = `<tr><td class="col-concept">NETO PENDIENTE ($)</td>`;
+    months.forEach(m => { bodyHtml += `<td>${formatMoney(globalNetARS[m], 'ARS', true) || '0,00'}</td>`; });
+    bodyHtml += `</tr><tr><td class="col-concept">NETO PENDIENTE (USD)</td>`;
+    months.forEach(m => { bodyHtml += `<td>${formatMoney(globalNetUSD[m], 'USD', true) || 'USD 0,00'}</td>`; });
+    tbody.innerHTML = bodyHtml + `</tr>`;
 }
-
 window.toggleDebtorCell = function(itemId, dIdx, ym, currentVal) {
     if (!currentVal || currentVal === 0) return;
     const item = appData.items.find(i => i.id === itemId);
     const debtor = item.debtors[dIdx];
     if (!debtor.paid) debtor.paid = {};
 
-    const isCurrentlyPaid = !!debtor.paid[ym];
+    const isPaid = !!debtor.paid[ym];
     const action = prompt(
-        `${debtor.name} - "${item.name}" (${formatMonthLabel(ym)}): ${formatMoney(currentVal, item.currency)}\n\n` +
-        `• Escribí 1 para ${isCurrentlyPaid ? 'marcar como PENDIENTE ⏳' : 'marcar como PAGADO ✅'}\n` +
-        `• O escribí un nuevo monto en pesos/USD para corregir centavos:`,
-        '1'
+        `${debtor.name} te debe por "${item.name}" (${formatMonthLabel(ym)}): ${formatMoney(currentVal, item.currency)}\n\n` +
+        `• Escribí 1 para ${isPaid ? 'marcar PENDIENTE ⏳' : 'marcar COBRADO / NETEADO ✅'}\n` +
+        `• O escribí otro monto para ajustar centavos:`, '1'
     );
     if (action === null) return;
 
-    if (action.trim() === '1') {
-        debtor.paid[ym] = !isCurrentlyPaid;
-    } else {
+    if (action.trim() === '1') debtor.paid[ym] = !isPaid;
+    else {
         const num = parseFloat(action.trim().replace(',', '.'));
         if (isNaN(num)) return alert('Valor inválido.');
         if (!debtor.overrides) debtor.overrides = {};
         debtor.overrides[ym] = num;
     }
+    saveToLocalStorage(); renderAll();
+};
 
-    saveToLocalStorage();
-    renderAll();
-    setStatus('Estado de cobro actualizado. Tocá "Guardar" para respaldar.');
+window.togglePayableCell = function(payId, ym, currentVal) {
+    if (!currentVal || currentVal === 0) return;
+    const pay = appData.payables.find(p => p.id === payId);
+    if (!pay) return;
+    if (!pay.paid) pay.paid = {};
+
+    const isPaid = !!pay.paid[ym];
+    const action = prompt(
+        `Le debés a ${pay.person} por "${pay.name}" (${formatMonthLabel(ym)}): ${formatMoney(currentVal, pay.currency)}\n\n` +
+        `• Escribí 1 para ${isPaid ? 'marcar PENDIENTE ⏳' : 'marcar PAGADO / NETEADO ✅'}\n` +
+        `• O escribí otro monto para ajustar centavos (0 si no va):`, '1'
+    );
+    if (action === null) return;
+
+    if (action.trim() === '1') pay.paid[ym] = !isPaid;
+    else {
+        const num = parseFloat(action.trim().replace(',', '.'));
+        if (isNaN(num)) return alert('Valor inválido.');
+        if (!pay.overrides) pay.overrides = {};
+        pay.overrides[ym] = num;
+    }
+    saveToLocalStorage(); renderAll();
+};
+
+window.editPayableName = function(payId) {
+    const pay = appData.payables.find(p => p.id === payId);
+    if (!pay) return;
+    const newName = prompt('Editar concepto de deuda:', pay.name);
+    if (newName && newName.trim() !== '') { pay.name = newName.trim(); saveToLocalStorage(); renderAll(); }
+};
+
+window.deletePayable = function(payId) {
+    if (!confirm('¿Eliminar esta deuda?')) return;
+    appData.payables = appData.payables.filter(p => p.id !== payId);
+    saveToLocalStorage(); renderAll();
 };
 
 window.addDebtorRow = function(containerId, name = '', pct = '') {
@@ -374,20 +406,15 @@ window.addDebtorRow = function(containerId, name = '', pct = '') {
     container.appendChild(div);
 };
 
-function readDebtorsFromContainer(containerId, existingDebtors = []) {
+function readDebtorsFromContainer(containerId, existing = []) {
     const rows = document.querySelectorAll(`#${containerId} .debtor-input-row`);
     const result = [];
     rows.forEach(r => {
         const name = r.querySelector('.d-name').value.trim();
         const pct = parseFloat(r.querySelector('.d-pct').value);
         if (name && !isNaN(pct) && pct > 0) {
-            const prev = existingDebtors.find(ed => ed.name.toLowerCase() === name.toLowerCase());
-            result.push({
-                name,
-                pct,
-                paid: prev ? (prev.paid || {}) : {},
-                overrides: prev ? (prev.overrides || {}) : {}
-            });
+            const prev = existing.find(ed => ed.name.toLowerCase() === name.toLowerCase());
+            result.push({ name, pct, paid: prev ? (prev.paid || {}) : {}, overrides: prev ? (prev.overrides || {}) : {} });
         }
     });
     return result;
@@ -399,11 +426,8 @@ window.openSharedModal = function(itemId) {
     document.getElementById('shared-modal-title').textContent = `Compartir: ${item.name}`;
     const list = document.getElementById('edit-debtors-list');
     list.innerHTML = '';
-    if (item.debtors && item.debtors.length > 0) {
-        item.debtors.forEach(d => addDebtorRow('edit-debtors-list', d.name, d.pct));
-    } else {
-        addDebtorRow('edit-debtors-list', '', '50');
-    }
+    if (item.debtors && item.debtors.length > 0) item.debtors.forEach(d => addDebtorRow('edit-debtors-list', d.name, d.pct));
+    else addDebtorRow('edit-debtors-list', '', '50');
     document.getElementById('modal-shared').classList.remove('hidden');
 };
 
@@ -411,84 +435,52 @@ window.saveSharedChanges = function() {
     const item = appData.items.find(i => i.id === editingSharedItemId);
     if (!item) return;
     item.debtors = readDebtorsFromContainer('edit-debtors-list', item.debtors || []);
-    saveToLocalStorage();
-    renderAll();
-    closeModals();
-    setStatus('Asignación actualizada. Tocá "Guardar" para respaldar.');
+    saveToLocalStorage(); renderAll(); closeModals();
 };
 
 window.editCell = function(itemId, ym, currentVal) {
     const item = appData.items.find(i => i.id === itemId);
     if (!item) return;
-
-    const input = prompt(
-        `Editar "${item.name}" en ${formatMonthLabel(ym)} (Actual: ${formatMoney(currentVal, item.currency)}):\n` +
-        `• Escribí +MONTO para SUMAR (ej: +25000)\n` +
-        `• O escribí el nuevo total directo (ej: 0 para borrar)`,
-        currentVal
-    );
+    const input = prompt(`Editar "${item.name}" en ${formatMonthLabel(ym)}:\n• +MONTO para SUMAR (ej: +25000)\n• O nuevo total directo:`, currentVal);
     if (input === null) return;
-
     const clean = input.trim().replace(',', '.');
-    let num;
-    if (clean.startsWith('+')) {
-        const addVal = parseFloat(clean.slice(1));
-        if (isNaN(addVal)) return alert('Ingresá un número válido después del +');
-        num = parseFloat((currentVal + addVal).toFixed(2));
-    } else {
-        num = parseFloat(clean);
-        if (isNaN(num)) return alert('Por favor ingresá un número válido.');
-    }
-
+    let num = clean.startsWith('+') ? parseFloat((currentVal + parseFloat(clean.slice(1))).toFixed(2)) : parseFloat(clean);
+    if (isNaN(num)) return alert('Número inválido.');
     if (!item.overrides) item.overrides = {};
     item.overrides[ym] = num;
-
-    saveToLocalStorage();
-    renderAll();
-    setStatus('Cambio aplicado localmente. Tocá "Guardar" para subir a la nube.');
+    saveToLocalStorage(); renderAll();
 };
+
 window.editItemName = function(itemId) {
     const item = appData.items.find(i => i.id === itemId);
     if (!item) return;
-    const newName = prompt('Editar nombre del gasto:', item.name);
-    if (newName === null || newName.trim() === '') return;
-    item.name = newName.trim();
-    saveToLocalStorage();
-    renderAll();
-    setStatus('Nombre actualizado localmente. Tocá "Guardar" para respaldar.');
+    const newName = prompt('Editar nombre:', item.name);
+    if (newName && newName.trim() !== '') { item.name = newName.trim(); saveToLocalStorage(); renderAll(); }
 };
 
 window.moveItemCard = function(itemId) {
     const item = appData.items.find(i => i.id === itemId);
     if (!item) return;
-    const optionsText = appData.cards.map((c, idx) => `${idx + 1}. ${c.name}`).join('\n');
-    const choice = prompt(`Mover "${item.name}" a otra tarjeta.\nEscribí el número de destino:\n\n${optionsText}`);
+    const options = appData.cards.map((c, idx) => `${idx + 1}. ${c.name}`).join('\n');
+    const choice = prompt(`Mover "${item.name}" a:\n\n${options}`);
     if (choice === null) return;
-    const index = parseInt(choice.trim(), 10) - 1;
-    if (isNaN(index) || index < 0 || index >= appData.cards.length) return alert('Número inválido.');
-    const targetCard = appData.cards[index];
-    if (targetCard.id === item.cardId) return;
-    item.cardId = targetCard.id;
-    saveToLocalStorage();
-    renderAll();
-    setStatus(`"${item.name}" movido a ${targetCard.name}. Tocá "Guardar" para respaldar.`);
+    const idx = parseInt(choice.trim(), 10) - 1;
+    if (isNaN(idx) || idx < 0 || idx >= appData.cards.length) return alert('Número inválido.');
+    item.cardId = appData.cards[idx].id;
+    saveToLocalStorage(); renderAll();
 };
 
 window.deleteItem = function(itemId) {
-    if (!confirm('¿Seguro que querés eliminar toda esta fila de gastos?')) return;
+    if (!confirm('¿Eliminar toda esta fila?')) return;
     appData.items = appData.items.filter(i => i.id !== itemId);
-    saveToLocalStorage();
-    renderAll();
-    setStatus('Fila eliminada localmente. Tocá "Guardar" para sincronizar.');
+    saveToLocalStorage(); renderAll();
 };
-
 function setupEventListeners() {
     document.getElementById('btn-prev-month').onclick = () => { viewStartMonth = addMonths(viewStartMonth, -1); renderAll(); };
     document.getElementById('btn-next-month').onclick = () => { viewStartMonth = addMonths(viewStartMonth, 1); renderAll(); };
 
     document.getElementById('btn-new-expense').onclick = () => {
-        const select = document.getElementById('exp-card');
-        select.innerHTML = appData.cards.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+        document.getElementById('exp-card').innerHTML = appData.cards.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
         document.getElementById('exp-start-month').value = viewStartMonth;
         document.getElementById('new-debtors-list').innerHTML = '';
         document.getElementById('modal-expense').classList.remove('hidden');
@@ -511,52 +503,58 @@ function setupEventListeners() {
         const debtors = readDebtorsFromContainer('new-debtors-list');
 
         const existing = appData.items.find(i =>
-            i.cardId === cardId &&
-            i.currency === currency &&
-            i.name.toLowerCase() === name.toLowerCase() &&
-            (i.type === 'single' || i.type === 'recurring') &&
-            (type === 'single' || type === 'recurring') &&
+            i.cardId === cardId && i.currency === currency && i.name.toLowerCase() === name.toLowerCase() &&
+            (i.type === 'single' || i.type === 'recurring') && (type === 'single' || type === 'recurring') &&
             debtors.length === 0 && (!i.debtors || i.debtors.length === 0)
         );
 
         if (existing) {
-            const currentVal = getItemValueForMonth(existing, startMonth);
+            const cur = getItemValueForMonth(existing, startMonth);
             if (!existing.overrides) existing.overrides = {};
-            existing.overrides[startMonth] = parseFloat((currentVal + amount).toFixed(2));
-            setStatus(`Monto sumado a "${existing.name}" en ${formatMonthLabel(startMonth)}. Tocá "Guardar" para respaldar.`);
+            existing.overrides[startMonth] = parseFloat((cur + amount).toFixed(2));
         } else {
-            const newItem = {
-                id: 'item_' + Date.now(),
-                cardId,
-                name,
-                currency,
-                type,
-                amount,
+            appData.items.push({
+                id: 'item_' + Date.now(), cardId, name, currency, type, amount,
                 installments: type === 'installments' ? parseInt(document.getElementById('exp-installments').value, 10) : 1,
-                startMonth,
-                overrides: {},
-                debtors
-            };
-            appData.items.push(newItem);
-            setStatus('Gasto agregado. Tocá "Guardar" para respaldar en la nube.');
+                startMonth, overrides: {}, debtors
+            });
         }
+        saveToLocalStorage(); renderAll(); closeModals(); e.target.reset();
+    };
 
-        saveToLocalStorage();
-        renderAll();
-        closeModals();
-        e.target.reset();
+    document.getElementById('btn-new-payable').onclick = () => {
+        document.getElementById('pay-start-month').value = viewStartMonth;
+        document.getElementById('modal-payable').classList.remove('hidden');
+    };
+
+    document.getElementById('pay-type').onchange = (e) => {
+        const isInst = e.target.value === 'installments';
+        document.getElementById('pay-label-installments').style.display = isInst ? 'block' : 'none';
+        document.getElementById('pay-label-amount').childNodes[0].textContent = isInst ? 'Monto Total Deuda:' : 'Monto Mensual:';
+    };
+
+    document.getElementById('form-payable').onsubmit = (e) => {
+        e.preventDefault();
+        if (!appData.payables) appData.payables = [];
+        const type = document.getElementById('pay-type').value;
+        appData.payables.push({
+            id: 'pay_' + Date.now(),
+            person: document.getElementById('pay-person').value.trim(),
+            name: document.getElementById('pay-name').value.trim(),
+            currency: document.getElementById('pay-currency').value,
+            type, amount: parseFloat(document.getElementById('pay-amount').value),
+            installments: type === 'installments' ? parseInt(document.getElementById('pay-installments').value, 10) : 1,
+            startMonth: document.getElementById('pay-start-month').value,
+            overrides: {}, paid: {}
+        });
+        saveToLocalStorage(); switchTab('debtors'); closeModals(); e.target.reset();
     };
 
     document.getElementById('btn-new-card').onclick = () => document.getElementById('modal-card').classList.remove('hidden');
-
     document.getElementById('form-card').onsubmit = (e) => {
         e.preventDefault();
-        const name = document.getElementById('card-name').value.trim().toUpperCase();
-        appData.cards.push({ id: 'card_' + Date.now(), name });
-        saveToLocalStorage();
-        renderAll();
-        closeModals();
-        e.target.reset();
+        appData.cards.push({ id: 'card_' + Date.now(), name: document.getElementById('card-name').value.trim().toUpperCase() });
+        saveToLocalStorage(); renderAll(); closeModals(); e.target.reset();
     };
 
     document.getElementById('btn-config').onclick = () => {
@@ -568,83 +566,57 @@ function setupEventListeners() {
 
     document.getElementById('form-config').onsubmit = async (e) => {
         e.preventDefault();
-        const token = document.getElementById('cfg-token').value.trim();
-        const gistId = document.getElementById('cfg-gist-id').value.trim();
-        localStorage.setItem('gh_sync_cfg', JSON.stringify({ token, gistId }));
-        closeModals();
-        await loadFromGitHub();
+        localStorage.setItem('gh_sync_cfg', JSON.stringify({
+            token: document.getElementById('cfg-token').value.trim(),
+            gistId: document.getElementById('cfg-gist-id').value.trim()
+        }));
+        closeModals(); await loadFromGitHub();
     };
 
     document.getElementById('btn-save-cloud').onclick = saveToGitHub;
 }
 
-window.closeModals = function() {
-    document.querySelectorAll('.modal').forEach(m => m.classList.add('hidden'));
-};
-
-function setStatus(msg) {
-    document.getElementById('status-bar').textContent = msg;
-}
-
-function saveToLocalStorage() {
-    localStorage.setItem('tarjetas_data_v1', JSON.stringify(appData));
-}
-
+window.closeModals = () => document.querySelectorAll('.modal').forEach(m => m.classList.add('hidden'));
+function setStatus(msg) { document.getElementById('status-bar').textContent = msg; }
+function saveToLocalStorage() { localStorage.setItem('tarjetas_data_v1', JSON.stringify(appData)); }
 function loadFromLocalStorage() {
     const saved = localStorage.getItem('tarjetas_data_v1');
-    if (saved) appData = JSON.parse(saved);
+    if (saved) { appData = JSON.parse(saved); if (!appData.payables) appData.payables = []; }
 }
-
-function getGitHubConfig() {
-    return JSON.parse(localStorage.getItem('gh_sync_cfg') || '{}');
-}
+function getGitHubConfig() { return JSON.parse(localStorage.getItem('gh_sync_cfg') || '{}'); }
 
 async function saveToGitHub() {
     const { token, gistId } = getGitHubConfig();
-    if (!token || !gistId) return alert('Primero configurá tu Token y Gist ID tocando la llave (🔑).');
-
+    if (!token || !gistId) return alert('Configurá tu llave (🔑) primero.');
     setStatus('⏳ Guardando en la nube...');
     try {
         const apiUrl = 'https://' + 'api.github' + '.com/gists/' + gistId;
         const res = await fetch(apiUrl, {
             method: 'PATCH',
-            headers: {
-                'Authorization': `token ${token}`,
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                files: { 'gastos.json': { content: JSON.stringify(appData, null, 2) } }
-            })
+            headers: { 'Authorization': `token ${token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ files: { 'gastos.json': { content: JSON.stringify(appData, null, 2) } } })
         });
-        if (!res.ok) throw new Error('Error al guardar en GitHub');
-        setStatus(`✅ Guardado en la nube correctamente (${new Date().toLocaleTimeString()}).`);
-    } catch (err) {
-        setStatus('❌ Error al guardar. Verificá tu llave y conexión.');
-    }
+        if (!res.ok) throw new Error();
+        setStatus(`✅ Guardado en la nube (${new Date().toLocaleTimeString()}).`);
+    } catch (e) { setStatus('❌ Error al guardar.'); }
 }
 
 async function loadFromGitHub() {
     const { token, gistId } = getGitHubConfig();
     if (!token || !gistId) return;
-
-    setStatus('⏳ Sincronizando datos desde la nube...');
+    setStatus('⏳ Sincronizando...');
     try {
         const apiUrl = 'https://' + 'api.github' + '.com/gists/' + gistId;
-        const res = await fetch(apiUrl, {
-            headers: { 'Authorization': `token ${token}` }
-        });
-        if (!res.ok) throw new Error('Error al leer Gist');
+        const res = await fetch(apiUrl, { headers: { 'Authorization': `token ${token}` } });
+        if (!res.ok) throw new Error();
         const data = await res.json();
         const content = data.files['gastos.json']?.content;
         if (content && content !== '{}') {
             appData = JSON.parse(content);
-            saveToLocalStorage();
-            renderAll();
+            if (!appData.payables) appData.payables = [];
+            saveToLocalStorage(); renderAll();
             setStatus('✅ Datos cargados desde tu nube privada.');
-        } else {
-            setStatus('Conectado a la nube (base vacía, lista para cargar gastos).');
         }
-    } catch (err) {
-        setStatus('⚠️ No se pudo sincronizar con la nube. Usando copia local.');
-    }
+    } catch (e) { setStatus('⚠️ Usando copia local.'); }
 }
+
